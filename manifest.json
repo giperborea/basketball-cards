@@ -1,0 +1,14 @@
+{
+  "name": "Basketball Cards",
+  "short_name": "BBall Cards",
+  "description": "Карточная игра с баскетбольными игроками",
+  "start_url": "./basketball_cards.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1b2a",
+  "theme_color": "#ff6b00",
+  "lang": "ru",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

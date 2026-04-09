@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#ff6b00">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Basketball Cards">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Basketball Cards</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #0d1b2a;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(180,100,20,0.04) 0px, rgba(180,100,20,0.04) 1px, transparent 1px, transparent 55px),
+    repeating-linear-gradient(0deg, rgba(180,100,20,0.04) 0px, rgba(180,100,20,0.04) 1px, transparent 1px, transparent 55px),
+    radial-gradient(ellipse at 50% 40%, #16213e 0%, #0f3460 55%, #0d1b2a 100%);
+  z-index: -1;
+}
+
+/* Плавающие баскетбольные мячи */
+.float-ball {
+  position: fixed;
+  font-size: 2rem;
+  opacity: 0.07;
+  animation: floatBall linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+@keyframes floatBall {
+  0%   { transform: translateY(110vh) rotate(0deg); }
+  100% { transform: translateY(-10vh) rotate(720deg); }
+}
+
+/* ===== ШАПКА ===== */
+h1 {
+  font-size: 1.9rem;
+  font-weight: 900;
+  text-align: center;
+  padding: 16px 0 4px;
+  letter-spacing: 2px;
+  color: #ff6b00;
+  text-shadow: 0 0 30px rgba(255,107,0,0.6);
+  animation: titlePulse 3s ease-in-out infinite;
+}
+h1 span { color: #fff; }
+@keyframes titlePulse {
+  0%,100% { text-shadow: 0 0 20px rgba(255,107,0,0.5); }
+  50%      { text-shadow: 0 0 40px rgba(255,107,0,0.9), 0 0 60px rgba(255,107,0,0.4); }
+}
+
+/* ===== ТАБЛО ===== */
+#scoreboard {
+  display: flex;
+  gap: 32px;
+  margin: 6px 0 14px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,107,0,0.25);
+  border-radius: 14px;
+  padding: 10px 28px;
+  backdrop-filter: blur(8px);
+}
+.score-block { text-align: center; }
+.score-block .label { font-size: 0.68rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+.score-block .val {
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1.2;
+  transition: transform 0.3s;
+}
+#score-player .val { color: #4fc3f7; }
+#score-ai .val     { color: #ef5350; }
+.score-block .val.pop { animation: scorePop 0.4s cubic-bezier(.36,.07,.19,.97); }
+@keyframes scorePop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.5); }
+  70%  { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+/* ===== ИГРОВОЕ ПОЛЕ ===== */
+#game-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 820px;
+  padding: 0 10px 24px;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+}
+
+.card-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: #555;
+  letter-spacing: 1px;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+}
+
+/* ===== ФЛИП-КОНТЕЙНЕР ДЛЯ КАРТЫ ИИ ===== */
+.flip-container { perspective: 1200px; width: 280px; height: 284px; flex-shrink: 0; }
+.flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.flipper.flipped { transform: rotateY(180deg); }
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+/* Рубашка карты */
+.card-back-face {
+  background: linear-gradient(145deg, #1a2a3a, #0d1b2a);
+  border: 2px solid rgba(255,107,0,0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.card-back-face .back-logo { font-size: 3.5rem; animation: spinBall 4s linear infinite; }
+@keyframes spinBall { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+.card-back-face .back-text { font-size: 0.75rem; color: #555; letter-spacing: 2px; text-transform: uppercase; }
+.card-back-pattern {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 8px,
+    rgba(255,107,0,0.04) 8px,
+    rgba(255,107,0,0.04) 16px
+  );
+}
+.card-front-face { transform: rotateY(180deg); }
+
+/* ===== КАРТОЧКА ИГРОКА (слайд-контейнер) ===== */
+.player-card-wrapper { width: 280px; flex-shrink: 0; }
+
+/* ===== САМА КАРТОЧКА ===== */
+.card {
+  width: 100%;
+  height: 284px;
+  background: linear-gradient(145deg, #1e3a5f, #0d1b2a);
+  border: 2px solid rgba(255,107,0,0.4);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+  display: flex;
+  flex-direction: column;
+}
+
+.card.deal-in { animation: dealFromLeft 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+@keyframes dealFromLeft {
+  from { opacity: 0; transform: translateX(-60px) scale(0.9); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.card.winner-card {
+  border-color: #4fc3f7;
+  box-shadow: 0 0 30px rgba(79,195,247,0.6), 0 8px 32px rgba(0,0,0,0.5);
+  animation: winnerBounce 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes winnerBounce {
+  0%  { transform: scale(1); }
+  20% { transform: scale(1.07) translateY(-8px); }
+  40% { transform: scale(0.96) translateY(0); }
+  60% { transform: scale(1.03) translateY(-4px); }
+  80% { transform: scale(0.99) translateY(0); }
+  100%{ transform: scale(1); }
+}
+
+.card.loser-card {
+  border-color: #ef5350;
+  box-shadow: 0 0 16px rgba(239,83,80,0.3);
+  opacity: 0.65;
+  animation: loserShake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes loserShake {
+  0%,100% { transform: translateX(0); }
+  15%  { transform: translateX(-8px) rotate(-1deg); }
+  30%  { transform: translateX(7px) rotate(1deg); }
+  45%  { transform: translateX(-6px) rotate(-0.5deg); }
+  60%  { transform: translateX(5px) rotate(0.5deg); }
+  75%  { transform: translateX(-3px); }
+  90%  { transform: translateX(2px); }
+}
+
+/* Заголовок карточки */
+.card-header {
+  background: linear-gradient(90deg, #e55100, #ff6b00);
+  padding: 10px 14px 8px;
+  position: relative;
+  flex-shrink: 0;
+}
+.player-number {
+  position: absolute;
+  top: 6px; right: 12px;
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: rgba(0,0,0,0.15);
+  line-height: 1;
+}
+.player-name { font-size: 1rem; font-weight: 800; line-height: 1.2; color: #fff; }
+.player-team { font-size: 0.65rem; color: rgba(255,255,255,0.8); text-transform: uppercase; letter-spacing: 1px; margin-top: 1px; }
+
+/* Тело карточки */
+.card-body { padding: 8px 12px; position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.player-emoji {
+  position: absolute;
+  right: 8px; top: 4px;
+  font-size: 3.2rem;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Статы */
+.stats-list { list-style: none; width: 100%; }
+.stat-item {
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  margin-bottom: 2px;
+  position: relative;
+}
+.stat-item:hover  { background: rgba(255,107,0,0.18); transform: translateX(3px); }
+.stat-item:active { transform: scale(0.97); }
+
+.stat-item.selected { background: rgba(255,107,0,0.22); }
+
+.stat-item.winning-stat {
+  background: rgba(79,195,247,0.2);
+  border-left: 3px solid #4fc3f7;
+  animation: statGlow 0.8s ease;
+}
+.stat-item.losing-stat {
+  background: rgba(239,83,80,0.15);
+  border-left: 3px solid #ef5350;
+}
+.stat-item.tie-stat {
+  background: rgba(255,215,64,0.18);
+  border-left: 3px solid #ffd740;
+}
+@keyframes statGlow {
+  0%   { box-shadow: 0 0 0 rgba(79,195,247,0); }
+  50%  { box-shadow: 0 0 12px rgba(79,195,247,0.6); }
+  100% { box-shadow: 0 0 0 rgba(79,195,247,0); }
+}
+
+.stat-name  { font-size: 0.68rem; color: #999; text-transform: uppercase; letter-spacing: 0.5px; width: 96px; flex-shrink: 0; }
+.stat-bar-wrap { flex: 1; height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin: 0 7px; }
+.stat-bar { height: 100%; background: linear-gradient(90deg, #ff6b00, #ffb300); border-radius: 3px; width: 0%; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+.stat-value { font-size: 0.88rem; font-weight: 700; color: #fff; min-width: 30px; text-align: right; }
+
+/* ===== СРЕДНЯЯ ПАНЕЛЬ ===== */
+#middle-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 110px;
+}
+.deck-info { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.deck-info .d-icon { font-size: 1.6rem; }
+.deck-info .d-count { font-size: 0.75rem; color: #666; }
+#vs-badge {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: #ff6b00;
+  background: rgba(255,107,0,0.12);
+  border: 2px solid rgba(255,107,0,0.35);
+  border-radius: 50%;
+  width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  animation: vsPulse 2s ease-in-out infinite;
+}
+@keyframes vsPulse {
+  0%,100% { box-shadow: 0 0 0 rgba(255,107,0,0); }
+  50%      { box-shadow: 0 0 14px rgba(255,107,0,0.4); }
+}
+
+/* ===== СООБЩЕНИЕ ===== */
+#message-box {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 14px;
+  padding: 11px 22px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  min-width: 320px;
+  max-width: 580px;
+  transition: border-color 0.3s, background 0.3s, color 0.3s;
+}
+#message-box.win  { border-color: #4fc3f7; color: #4fc3f7; background: rgba(79,195,247,0.08); }
+#message-box.lose { border-color: #ef5350; color: #ef5350; background: rgba(239,83,80,0.08); }
+#message-box.tie  { border-color: #ffd740; color: #ffd740; background: rgba(255,215,64,0.08); }
+#message-box.msg-in { animation: msgIn 0.3s ease; }
+@keyframes msgIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+
+.round-log { font-size: 0.75rem; color: #555; text-align: center; min-height: 18px; }
+
+/* ===== КНОПКИ ===== */
+#btn-row { display: flex; gap: 12px; margin-top: 2px; }
+button {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 11px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.4px;
+}
+button:hover  { transform: translateY(-2px); }
+button:active { transform: scale(0.96); }
+
+#btn-next {
+  background: linear-gradient(135deg, #ff6b00, #e55100);
+  color: #fff;
+  box-shadow: 0 4px 18px rgba(255,107,0,0.45);
+  display: none;
+  animation: btnAppear 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes btnAppear {
+  from { transform: scale(0.5); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+#btn-restart {
+  background: rgba(255,255,255,0.08);
+  color: #aaa;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+#rules { font-size: 0.74rem; color: #555; text-align: center; max-width: 440px; line-height: 1.5; }
+
+/* ===== КОНФЕТТИ ===== */
+#confetti-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 200;
+  display: none;
+}
+
+/* ===== ЭКРАН КОНЦА ИГРЫ ===== */
+#endscreen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  z-index: 150;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  backdrop-filter: blur(8px);
+}
+#endscreen.show { display: flex; animation: fadeIn 0.5s ease; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+#endscreen .trophy { font-size: 5rem; animation: trophyAnim 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.3s both; }
+@keyframes trophyAnim { from{transform:scale(0) rotate(-20deg);opacity:0} to{transform:scale(1) rotate(0);opacity:1} }
+#endscreen h2 { font-size: 2.2rem; font-weight: 900; animation: slideUp 0.5s ease 0.5s both; }
+#endscreen p  { color: #aaa; animation: slideUp 0.5s ease 0.6s both; }
+@keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+#endscreen button {
+  background: linear-gradient(135deg, #ff6b00, #e55100);
+  color: #fff;
+  padding: 14px 38px;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 22px rgba(255,107,0,0.5);
+  animation: slideUp 0.5s ease 0.7s both;
+}
+
+/* ===== ИНДИКАТОР ЗАГРУЗКИ PWA ===== */
+#pwa-hint {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255,107,0,0.15);
+  border: 1px solid rgba(255,107,0,0.3);
+  border-radius: 20px;
+  padding: 7px 18px;
+  font-size: 0.72rem;
+  color: #ff6b00;
+  z-index: 10;
+  animation: hintIn 0.5s ease 2s both, hintOut 0.5s ease 7s forwards;
+  pointer-events: none;
+}
+@keyframes hintIn  { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+@keyframes hintOut { to{opacity:0} }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<h1>🏀 <span>Basketball</span> Cards</h1>
+
+<div id="scoreboard">
+  <div class="score-block" id="score-player">
+    <div class="label">Вы</div>
+    <div class="val" id="sp">10</div>
+  </div>
+  <div class="score-block">
+    <div class="label">Раунд</div>
+    <div class="val" id="round-num" style="color:#ff6b00">1</div>
+  </div>
+  <div class="score-block" id="score-ai">
+    <div class="label">ИИ</div>
+    <div class="val" id="sa">10</div>
+  </div>
+</div>
+
+<div id="game-area">
+  <div class="card-row">
+    <span class="card-label">Ваша карта</span>
+
+    <!-- Карта игрока -->
+    <div class="player-card-wrapper">
+      <div class="card" id="player-card"></div>
+    </div>
+
+    <!-- Средняя панель -->
+    <div id="middle-panel">
+      <div class="deck-info">
+        <div class="d-icon">🃏</div>
+        <div class="d-count" id="deck-p">—</div>
+      </div>
+      <div id="vs-badge">VS</div>
+      <div class="deck-info">
+        <div class="d-icon">🤖</div>
+        <div class="d-count" id="deck-a">—</div>
+      </div>
+    </div>
+
+    <!-- Карта ИИ (с флипом) -->
+    <div class="flip-container">
+      <div class="flipper" id="ai-flipper">
+        <!-- Рубашка -->
+        <div class="card-face card-back-face">
+          <div class="card-back-pattern"></div>
+          <div class="back-logo">🏀</div>
+          <div class="back-text">Basketball Cards</div>
+        </div>
+        <!-- Лицо -->
+        <div class="card-face card-front-face">
+          <div class="card" id="ai-card"></div>
+        </div>
+      </div>
+    </div>
+
+    <span class="card-label" style="transform:rotate(0deg);writing-mode:vertical-rl">Карта ИИ</span>
+  </div>
+
+  <div id="message-box">Выберите характеристику для сравнения!</div>
+  <div class="round-log" id="round-log"></div>
+
+  <div id="btn-row">
+    <button id="btn-next" onclick="nextRound()">Следующий раунд ▶</button>
+    <button id="btn-restart" onclick="restartGame()">🔄 Новая игра</button>
+  </div>
+
+  <div id="rules">Нажмите на характеристику — у кого выше, тот забирает обе карты. Собери все 20!</div>
+</div>
+
+<div id="endscreen">
+  <div class="trophy" id="end-trophy">🏆</div>
+  <h2 id="end-title">Вы победили!</h2>
+  <p id="end-desc">Вы собрали все карточки!</p>
+  <button onclick="restartGame()">🔄 Играть снова</button>
+</div>
+
+<div id="pwa-hint">📲 Установите как приложение: меню браузера → «На главный экран»</div>
+
+<script>
+// ========== ДАННЫЕ ==========
+const PLAYERS = [
+  { name:"Michael Jordan",   team:"Chicago Bulls",      num:23, emoji:"🐐", ppg:30.1, rpg:6.2,  apg:5.3,  spg:2.3, bpg:0.8 },
+  { name:"LeBron James",     team:"Los Angeles Lakers", num:23, emoji:"👑", ppg:27.2, rpg:7.5,  apg:7.3,  spg:1.6, bpg:0.8 },
+  { name:"Kareem Abdul-J.",  team:"LA Lakers",          num:33, emoji:"🗼", ppg:24.6, rpg:11.2, apg:3.6,  spg:0.9, bpg:2.6 },
+  { name:"Magic Johnson",    team:"LA Lakers",          num:32, emoji:"✨", ppg:19.5, rpg:7.2,  apg:11.2, spg:1.9, bpg:0.4 },
+  { name:"Larry Bird",       team:"Boston Celtics",     num:33, emoji:"🦅", ppg:24.3, rpg:10.0, apg:6.3,  spg:1.7, bpg:0.8 },
+  { name:"Shaquille O'Neal", team:"LA Lakers",          num:34, emoji:"🦾", ppg:23.7, rpg:10.9, apg:2.5,  spg:0.6, bpg:2.3 },
+  { name:"Kobe Bryant",      team:"LA Lakers",          num:24, emoji:"🐍", ppg:25.0, rpg:5.2,  apg:4.7,  spg:1.4, bpg:0.5 },
+  { name:"Tim Duncan",       team:"San Antonio Spurs",  num:21, emoji:"🏗️", ppg:19.0, rpg:10.8, apg:3.0,  spg:0.8, bpg:2.2 },
+  { name:"Stephen Curry",    team:"Golden State",       num:30, emoji:"🎯", ppg:24.8, rpg:4.7,  apg:6.5,  spg:1.7, bpg:0.2 },
+  { name:"Kevin Durant",     team:"Phoenix Suns",       num:35, emoji:"🦖", ppg:27.3, rpg:7.1,  apg:4.3,  spg:1.1, bpg:1.1 },
+  { name:"Giannis Ante.",    team:"Milwaukee Bucks",    num:34, emoji:"🦌", ppg:22.0, rpg:9.7,  apg:4.9,  spg:1.2, bpg:1.3 },
+  { name:"Hakeem Olajuwon",  team:"Houston Rockets",    num:34, emoji:"🌪️", ppg:21.8, rpg:11.1, apg:2.5,  spg:1.7, bpg:3.1 },
+  { name:"Dirk Nowitzki",    team:"Dallas Mavericks",   num:41, emoji:"🎸", ppg:20.7, rpg:7.5,  apg:2.4,  spg:0.8, bpg:0.8 },
+  { name:"Allen Iverson",    team:"Philadelphia 76ers", num:3,  emoji:"💎", ppg:26.7, rpg:3.7,  apg:6.2,  spg:2.2, bpg:0.2 },
+  { name:"Charles Barkley",  team:"Phoenix Suns",       num:34, emoji:"🐘", ppg:22.1, rpg:11.7, apg:3.9,  spg:1.5, bpg:0.8 },
+  { name:"Nikola Jokic",     team:"Denver Nuggets",     num:15, emoji:"🃏", ppg:21.2, rpg:10.8, apg:6.7,  spg:1.3, bpg:0.7 },
+  { name:"Luka Doncic",      team:"Dallas Mavericks",   num:77, emoji:"⚡", ppg:28.4, rpg:8.7,  apg:8.7,  spg:1.4, bpg:0.5 },
+  { name:"Scottie Pippen",   team:"Chicago Bulls",      num:33, emoji:"🦊", ppg:16.1, rpg:6.4,  apg:5.2,  spg:2.0, bpg:0.8 },
+  { name:"Dennis Rodman",    team:"Chicago Bulls",      num:91, emoji:"🏀", ppg:7.3,  rpg:13.1, apg:1.8,  spg:0.7, bpg:0.5 },
+  { name:"Patrick Ewing",    team:"New York Knicks",    num:33, emoji:"🗽", ppg:21.0, rpg:9.8,  apg:1.9,  spg:0.9, bpg:2.4 },
+];
+
+const STATS = [
+  { key:"ppg", label:"Очки / игра",     max:35 },
+  { key:"rpg", label:"Подборы / игра",  max:15 },
+  { key:"apg", label:"Передачи / игра", max:12 },
+  { key:"spg", label:"Перехваты / игра",max:3  },
+  { key:"bpg", label:"Блоки / игра",    max:4  },
+];
+
+// ========== СОСТОЯНИЕ ==========
+let playerDeck = [], aiDeck = [], roundNum = 0, phase = "choose";
+
+// ========== ПЛАВАЮЩИЕ МЯЧИ ==========
+function createFloatingBalls() {
+  for (let i = 0; i < 6; i++) {
+    const el = document.createElement("div");
+    el.className = "float-ball";
+    el.textContent = "🏀";
+    el.style.left = (Math.random() * 90 + 5) + "%";
+    el.style.animationDuration = (12 + Math.random() * 18) + "s";
+    el.style.animationDelay = (-Math.random() * 20) + "s";
+    el.style.fontSize = (1.2 + Math.random() * 2) + "rem";
+    document.body.appendChild(el);
+  }
+}
+
+// ========== КОНФЕТТИ ==========
+function launchConfetti() {
+  const canvas = document.getElementById("confetti-canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.display = "block";
+
+  const colors = ["#ff6b00","#ffd740","#4fc3f7","#ef5350","#66bb6a","#ce93d8"];
+  const pieces = Array.from({ length: 100 }, () => ({
+    x:  Math.random() * canvas.width,
+    y: -30 - Math.random() * 100,
+    r:  Math.random() * 7 + 3,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    vx: (Math.random() - 0.5) * 5,
+    vy:  Math.random() * 3 + 2,
+    rot: Math.random() * 360,
+    rotV:(Math.random() - 0.5) * 8,
+    shape: Math.random() > 0.5 ? "rect" : "circle",
+  }));
+
+  let startTime = Date.now();
+  let raf;
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    pieces.forEach(p => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * Math.PI / 180);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, 1 - (Date.now() - startTime) / 2800);
+      if (p.shape === "rect") ctx.fillRect(-p.r / 2, -p.r * 0.4, p.r, p.r * 0.5);
+      else { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      p.x += p.vx; p.y += p.vy; p.rot += p.rotV; p.vy += 0.06;
+      if (p.y < canvas.height + 20) alive = true;
+    });
+    if (alive && Date.now() - startTime < 3000) raf = requestAnimationFrame(draw);
+    else { canvas.style.display = "none"; cancelAnimationFrame(raf); }
+  }
+  draw();
+}
+
+// ========== ПЕРЕМЕШИВАНИЕ ==========
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ========== РЕСТАРТ ==========
+function restartGame() {
+  document.getElementById("endscreen").classList.remove("show");
+  document.getElementById("ai-flipper").classList.remove("flipped");
+  const deck = shuffle(PLAYERS);
+  playerDeck = deck.slice(0, 10);
+  aiDeck     = deck.slice(10, 20);
+  roundNum   = 1;
+  phase      = "choose";
+  document.getElementById("btn-next").style.display = "none";
+  document.getElementById("round-log").textContent   = "";
+  setMessage("Выберите характеристику для сравнения!", "");
+  render(true);
+}
+
+// ========== РЕНДЕР ==========
+function render(animate) {
+  document.getElementById("sp").textContent = playerDeck.length;
+  document.getElementById("sa").textContent = aiDeck.length;
+  document.getElementById("round-num").textContent = roundNum;
+  document.getElementById("deck-p").textContent = playerDeck.length + " карт";
+  document.getElementById("deck-a").textContent = aiDeck.length + " карт";
+
+  renderPlayerCard(playerDeck[0], animate);
+  renderAiCard(aiDeck[0], false); // лицо скрыто — рубашка показывается через CSS
+}
+
+function renderPlayerCard(player, animate) {
+  const el = document.getElementById("player-card");
+  el.className = "card" + (animate ? " deal-in" : "");
+  if (!player) { el.innerHTML = ""; return; }
+
+  const statsHtml = STATS.map(s => {
+    const pct = Math.round((player[s.key] / s.max) * 100);
+    return `<li class="stat-item" id="p-stat-${s.key}" onclick="chooseStat('${s.key}')">
+      <span class="stat-name">${s.label}</span>
+      <div class="stat-bar-wrap"><div class="stat-bar" data-pct="${pct}"></div></div>
+      <span class="stat-value">${player[s.key].toFixed(1)}</span>
+    </li>`;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="card-header">
+      <div class="player-number">${player.num}</div>
+      <div class="player-name">${player.name}</div>
+      <div class="player-team">${player.team}</div>
+    </div>
+    <div class="card-body">
+      <div class="player-emoji">${player.emoji}</div>
+      <ul class="stats-list">${statsHtml}</ul>
+    </div>`;
+
+  // Анимация баров после рендера
+  requestAnimationFrame(() => {
+    el.querySelectorAll(".stat-bar").forEach(bar => {
+      bar.style.width = bar.dataset.pct + "%";
+    });
+  });
+}
+
+function renderAiCard(player, revealed) {
+  const el = document.getElementById("ai-card");
+  if (!player) { el.innerHTML = ""; return; }
+
+  const statsHtml = STATS.map(s => {
+    const pct = Math.round((player[s.key] / s.max) * 100);
+    return `<li class="stat-item" id="a-stat-${s.key}">
+      <span class="stat-name">${s.label}</span>
+      <div class="stat-bar-wrap"><div class="stat-bar" data-pct="${pct}"></div></div>
+      <span class="stat-value">${player[s.key].toFixed(1)}</span>
+    </li>`;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="card-header">
+      <div class="player-number">${player.num}</div>
+      <div class="player-name">${player.name}</div>
+      <div class="player-team">${player.team}</div>
+    </div>
+    <div class="card-body">
+      <div class="player-emoji">${player.emoji}</div>
+      <ul class="stats-list">${statsHtml}</ul>
+    </div>`;
+
+  if (revealed) {
+    requestAnimationFrame(() => {
+      el.querySelectorAll(".stat-bar").forEach(bar => {
+        bar.style.width = bar.dataset.pct + "%";
+      });
+    });
+  }
+}
+
+// ========== ВЫБОР СТАТА ==========
+function chooseStat(statKey) {
+  if (phase !== "choose") return;
+  phase = "result";
+
+  const p = playerDeck[0];
+  const a = aiDeck[0];
+  const pVal = p[statKey];
+  const aVal = a[statKey];
+  const statLabel = STATS.find(s => s.key === statKey).label;
+
+  // Выделить выбранный стат на карте игрока
+  document.querySelectorAll(".stat-item").forEach(el => el.style.cursor = "default");
+  const pStatEl = document.getElementById("p-stat-" + statKey);
+  if (pStatEl) pStatEl.classList.add("selected");
+
+  // Заполнить и показать карту ИИ (флип)
+  renderAiCard(a, true);
+
+  setTimeout(() => {
+    // Флип карты ИИ
+    document.getElementById("ai-flipper").classList.add("flipped");
+
+    // Через 700мс (конец флипа) показать результат
+    setTimeout(() => {
+      const pCard = document.getElementById("player-card");
+      const aCard = document.getElementById("ai-card");
+
+      let outcome;
+      if (pVal > aVal) {
+        outcome = "win";
+        pCard.classList.add("winner-card");
+        aCard.classList.add("loser-card");
+        highlightStat("p-stat-" + statKey, "winning-stat");
+        highlightStat("a-stat-" + statKey, "losing-stat");
+        setMessage(`🏆 Вы победили! ${statLabel}: ${pVal} > ${aVal}`, "win");
+        setTimeout(launchConfetti, 200);
+        animateScore("sp");
+        playerDeck.push(playerDeck.shift(), aiDeck.shift());
+      } else if (aVal > pVal) {
+        outcome = "lose";
+        aCard.classList.add("winner-card");
+        pCard.classList.add("loser-card");
+        highlightStat("a-stat-" + statKey, "winning-stat");
+        highlightStat("p-stat-" + statKey, "losing-stat");
+        setMessage(`❌ Компьютер победил. ${statLabel}: ${aVal} > ${pVal}`, "lose");
+        animateScore("sa");
+        aiDeck.push(aiDeck.shift(), playerDeck.shift());
+      } else {
+        outcome = "tie";
+        highlightStat("p-stat-" + statKey, "tie-stat");
+        highlightStat("a-stat-" + statKey, "tie-stat");
+        setMessage(`🤝 Ничья! ${statLabel}: ${pVal} = ${aVal}`, "tie");
+        playerDeck.push(playerDeck.shift());
+        aiDeck.push(aiDeck.shift());
+      }
+
+      document.getElementById("round-log").textContent =
+        `Раунд ${roundNum}: вы выбрали «${statLabel}»`;
+
+      roundNum++;
+      document.getElementById("sp").textContent = playerDeck.length;
+      document.getElementById("sa").textContent = aiDeck.length;
+      document.getElementById("deck-p").textContent = playerDeck.length + " карт";
+      document.getElementById("deck-a").textContent = aiDeck.length + " карт";
+
+      if (!checkEnd()) {
+        document.getElementById("btn-next").style.display = "inline-block";
+      }
+    }, 750);
+  }, 120);
+}
+
+function highlightStat(id, cls) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add(cls);
+}
+
+function animateScore(id) {
+  const el = document.getElementById(id);
+  el.classList.remove("pop");
+  void el.offsetWidth; // reflow
+  el.classList.add("pop");
+}
+
+// ========== СЛЕДУЮЩИЙ РАУНД ==========
+function nextRound() {
+  phase = "choose";
+  document.getElementById("btn-next").style.display = "none";
+  document.getElementById("round-num").textContent = roundNum;
+  document.getElementById("round-log").textContent = "";
+  // Сброс флипа
+  document.getElementById("ai-flipper").classList.remove("flipped");
+  setMessage("Выберите характеристику для сравнения!", "");
+  renderPlayerCard(playerDeck[0], true);
+  renderAiCard(aiDeck[0], false);
+}
+
+// ========== ПРОВЕРКА КОНЦА ==========
+function checkEnd() {
+  if (playerDeck.length === 0) {
+    showEnd(false, "Компьютер победил...", "У вас закончились карточки!");
+    return true;
+  }
+  if (aiDeck.length === 0) {
+    showEnd(true, "Вы победили!", "Вы собрали все 20 карточек!");
+    setTimeout(launchConfetti, 300);
+    return true;
+  }
+  return false;
+}
+
+function showEnd(won, title, desc) {
+  document.getElementById("end-trophy").textContent = won ? "🏆" : "😔";
+  document.getElementById("end-title").textContent  = title;
+  document.getElementById("end-title").style.color  = won ? "#ffd740" : "#ef5350";
+  document.getElementById("end-desc").textContent   = desc;
+  document.getElementById("btn-next").style.display = "none";
+  setTimeout(() => document.getElementById("endscreen").classList.add("show"), 600);
+}
+
+function setMessage(text, cls) {
+  const el = document.getElementById("message-box");
+  el.textContent = text;
+  el.className = cls + " msg-in";
+}
+
+// ========== SERVICE WORKER ==========
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+
+// ========== СТАРТ ==========
+createFloatingBalls();
+restartGame();
+</script>
+</body>
+</html>
