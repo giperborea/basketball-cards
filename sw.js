@@ -1,8 +1,12 @@
-const CACHE = "basketball-cards-v1";
+const CACHE = "bball-mars7-v2";
 const FILES = [
   "./basketball_cards.html",
   "./manifest.json",
-  "./icon.svg"
+  "./mars7.html",
+  "./manifest-mars7.json",
+  "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", e => {
